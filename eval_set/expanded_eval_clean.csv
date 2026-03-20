@@ -1,0 +1,792 @@
+id,question,reference_sql,tables,difficulty,process,category
+1,Show me all customer invoices raised in the current fiscal year along with the customer name and invoice amount.,"SELECT s.""invoicenumber"", s.""customername"", s.""totalinvoiceamountdc""
+FROM ""1WAVDY30JV"".""zvsdinvdetail"" s
+WHERE s.""invoicedate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+  AND s.""invoicedate"" < DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '15 months';",zvsdinvdetail,Easy,O2C,ORIGINAL
+2,"List all active contracts with their start and end dates, customer name, and total contract amount.","SELECT c.""contractnumber"", c.""contractstartdate"", c.""contractenddate"", c.""billtopartyfullname"" AS customer_name, c.""totalcontractamount""
+FROM ""1WAVDY30JV"".""zv_contract"" c
+WHERE c.""userstatuscode"" = 'E0001'
+ORDER BY c.""contractstartdate"" DESC
+LIMIT 100;",zv_contract,Easy,O2C,ORIGINAL
+3,How many quotations were created in each sales office this year?,"SELECT
+    q.""salesoffice"",
+    q.""salesofficedescription"",
+    COUNT(DISTINCT q.""quotationnumber"") AS quotation_count
+FROM ""1WAVDY30JV"".""zvquotationdet"" q
+WHERE q.""createdondate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+  AND q.""createdondate"" <  DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '15 months'
+GROUP BY q.""salesoffice"", q.""salesofficedescription""
+ORDER BY quotation_count DESC;",zvquotationdet,Easy,O2C,ORIGINAL
+4,Show me the billing plan details for all contracts with monthly billing frequency.,"SELECT documentnumber, soldtopartyname, billingplanfrequencydesc, billingplannetvalue, contractstartdate, contractenddate
+FROM ""1WAVDY30JV"".zvbillplandet
+WHERE billingplanfrequencydesc = 'Monthly'
+ORDER BY contractstartdate DESC;",zvbillplandet,Easy,O2C,ORIGINAL
+5,"Which customers have overdue invoices, and what is the total overdue amount for each?","SELECT customername, COUNT(invoicenumber) AS overdue_invoices, SUM(totalinvoiceamountdc) AS total_overdue_amount, documentcurrency
+FROM ""1WAVDY30JV"".zvsdinvdetail
+WHERE invoiceduedate < CURRENT_DATE AND billingstatus NOT IN ('Cleared','Paid')
+GROUP BY customername, documentcurrency
+ORDER BY total_overdue_amount DESC;",zvsdinvdetail,Medium,O2C,ORIGINAL
+6,What is the total revenue from customer invoices grouped by profit center for the current fiscal year?,"SELECT profitcenterdescription, SUM(totalinvoiceamountdc) AS total_revenue, documentcurrency
+FROM ""1WAVDY30JV"".zvsdinvdetail
+WHERE EXTRACT(YEAR FROM invoicedate) = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY profitcenterdescription, documentcurrency
+ORDER BY total_revenue DESC;",zvsdinvdetail,Medium,O2C,ORIGINAL
+7,"Give me a list of all customer payments received in the last 30 days, showing customer name, payment date, amount, and payment mode.","SELECT customername, paidondate, receivedamtbank_lc, paymentmode1, bankname
+FROM ""1WAVDY30JV"".zv_pay_coll_sum
+WHERE paidondate >= CURRENT_DATE - INTERVAL '30 days'
+ORDER BY paidondate DESC;",zv_pay_coll_sum,Easy,O2C,ORIGINAL
+8,Show me all quotations that were rejected by the customer along with the rejection reason and total quotation amount.,"SELECT quotationnumber, customername, totalquotationamount, documentcurrency, rejectionreasontext, createdondate
+FROM ""1WAVDY30JV"".zvquotationdet
+WHERE userstatuscode = 'E0005'
+ORDER BY createdondate DESC;",zvquotationdet,Easy,O2C,ORIGINAL
+9,What are the top 10 customers by total invoiced amount this financial year?,"SELECT customername, SUM(totalinvoiceamountdc) AS total_invoiced, documentcurrency
+FROM ""1WAVDY30JV"".zvsdinvdetail
+WHERE EXTRACT(YEAR FROM invoicedate) = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY customername, documentcurrency
+ORDER BY total_invoiced DESC
+LIMIT 10;",zvsdinvdetail,Medium,O2C,ORIGINAL
+10,"How many contracts are currently active vs deactivated vs cancelled, broken down by sales organization?","SELECT salesorganization, userstatustext, COUNT(DISTINCT contractnumber) AS contract_count
+FROM ""1WAVDY30JV"".zv_contract
+GROUP BY salesorganization, userstatustext
+ORDER BY salesorganization, contract_count DESC;",zv_contract,Medium,O2C,ORIGINAL
+11,"Show me all AR invoices from Telangana business place that are still unpaid, along with credit days and due date.","SELECT accountinginvoicenumber, customername, invoicedate, invoiceduedate, creditdays, totalinvoiceamountdc, documentcurrency
+FROM ""1WAVDY30JV"".zv_ar_invc_det
+WHERE businessplacedescription ILIKE '%Telangana%'
+  AND clearingdate IS NULL
+ORDER BY invoiceduedate;",zv_ar_invc_det,Medium,O2C,ORIGINAL
+12,"Which contracts are expiring in the next 90 days? Show contract number, customer, data center, and total contract amount.","SELECT contractnumber, soldtopartyname, plantdescription, contractenddate, totalcontractamount, documentcurrency
+FROM ""1WAVDY30JV"".zv_contract
+WHERE contractenddate BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '90 days'
+  AND userstatustext = 'Active State'
+ORDER BY contractenddate;",zv_contract,Medium,O2C,ORIGINAL
+13,What is the total billing plan value versus actual billing amount for each project?,"SELECT projectdefinition, soldtopartyname, SUM(billingplannetvalue) AS total_plan_value
+FROM ""1WAVDY30JV"".zvbillplandet
+GROUP BY projectdefinition, soldtopartyname
+ORDER BY total_plan_value DESC;",zvbillplandet,Medium,O2C,ORIGINAL
+14,Show me all credit notes issued to customers in the last 6 months with reason and amount.,"SELECT customername, creditnotenumber, invoicedate, totalinvoiceamountdc, documentcurrency
+FROM ""1WAVDY30JV"".zvsdinvdetail
+WHERE creditnotenumber IS NOT NULL
+  AND invoicedate >= CURRENT_DATE - INTERVAL '6 months'
+ORDER BY invoicedate DESC;",zvsdinvdetail,Medium,O2C,ORIGINAL
+15,Which customer payments were received via RTGS vs NEFT vs cheque in the last quarter?,"SELECT paymentmode1, COUNT(*) AS payment_count, SUM(receivedamtbank_lc) AS total_amount
+FROM ""1WAVDY30JV"".zv_pay_coll_sum
+WHERE paidondate >= CURRENT_DATE - INTERVAL '3 months'
+GROUP BY paymentmode1
+ORDER BY total_amount DESC;",zv_pay_coll_sum,Medium,O2C,ORIGINAL
+16,List all open purchase requisitions that have not yet been converted to a purchase order.,"SELECT purchaserequisition, requisitionitem, materialdescription, quantityrequested, unitofmeasure, requisitiondate, plantdescription
+FROM ""1WAVDY30JV"".zvpurreqdet
+WHERE purchaseorder IS NULL AND closed IS NULL
+ORDER BY requisitiondate;",zvpurreqdet,Easy,P2P,ORIGINAL
+17,Show me all supplier invoices posted in the last month with the vendor name and invoice amount.,"SELECT invoicedocumentno, invoicepartyname, documentdate, postingdate, amount, currency
+FROM ""1WAVDY30JV"".zmm_invc_det
+WHERE postingdate >= CURRENT_DATE - INTERVAL '30 days'
+ORDER BY postingdate DESC;",zmm_invc_det,Easy,P2P,ORIGINAL
+18,What is the total amount paid to each vendor in the current financial year?,"SELECT vendorname, SUM(receivedamtbank_lc) AS total_paid, companycodecurrency
+FROM ""1WAVDY30JV"".zv_ap_payment
+WHERE EXTRACT(YEAR FROM paidondate) = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY vendorname, companycodecurrency
+ORDER BY total_paid DESC;",zv_ap_payment,Easy,P2P,ORIGINAL
+19,Show me all purchase requisitions currently pending release approval.,"SELECT purchaserequisition, requisitionitem, materialdescription, quantityrequested, createdbyname, requisitiondate
+FROM ""1WAVDY30JV"".zvpurreqdet
+WHERE processingstate = 'In Release'
+ORDER BY requisitiondate;",zvpurreqdet,Easy,P2P,ORIGINAL
+20,Which vendor invoices are due for payment in the next 15 days?,"SELECT accountinginvoicenumber, vendorname, invoiceduedate, totalinvoiceamountdc, documentcurrency
+FROM ""1WAVDY30JV"".zv_ap_invc_det
+WHERE invoiceduedate BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '15 days'
+  AND clearingdate IS NULL
+ORDER BY invoiceduedate;",zv_ap_invc_det,Medium,P2P,ORIGINAL
+21,"Show me goods receipt documents posted for a specific purchase order, with material, quantity, and amount.","SELECT materialdocument, postingdate, materialdescription, quantity, baseuom, amountinlocalcurrency, currency, purchaseorder
+FROM ""1WAVDY30JV"".zv_goods_receipt
+WHERE purchaseorder IS NOT NULL
+ORDER BY postingdate DESC
+LIMIT 100;",zv_goods_receipt,Easy,P2P,ORIGINAL
+22,"What is the total withholding tax (TDS) deducted across all vendor invoices in the current year, grouped by tax code?","SELECT withholdingtaxcode, COUNT(*) AS invoice_count, SUM(totalinvoiceamountlc) AS total_amount
+FROM ""1WAVDY30JV"".zv_ap_invc_det
+WHERE withholdingtaxcode IS NOT NULL
+  AND EXTRACT(YEAR FROM invoicedate) = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY withholdingtaxcode
+ORDER BY total_amount DESC;",zv_ap_invc_det,Medium,P2P,ORIGINAL
+23,"How many purchase requisitions were created by each user in the last quarter, and what is the total value?","SELECT createdbyname, COUNT(DISTINCT purchaserequisition) AS pr_count, SUM(valuationprice * quantityrequested) AS estimated_value
+FROM ""1WAVDY30JV"".zvpurreqdet
+WHERE requisitiondate >= CURRENT_DATE - INTERVAL '3 months'
+GROUP BY createdbyname
+ORDER BY pr_count DESC;",zvpurreqdet,Medium,P2P,ORIGINAL
+24,Show me all serialized equipment received along with their serial numbers and material document details.,"SELECT ms.materialdocument, ms.serialnumber, ms.materialdescrption, ms.createddate, gr.postingdate, gr.suppliername
+FROM ""1WAVDY30JV"".zv_matdoc_ser ms
+LEFT JOIN ""1WAVDY30JV"".zv_goods_receipt gr ON ms.materialdocument = gr.materialdocument
+ORDER BY ms.createddate DESC;","zv_matdoc_ser, zv_goods_receipt",Hard,P2P,ORIGINAL
+25,Which vendors have pending unpaid invoices older than 60 days?,"SELECT vendorname, accountinginvoicenumber, invoicedate, totalinvoiceamountdc, documentcurrency,
+       CURRENT_DATE - invoicedate AS days_outstanding
+FROM ""1WAVDY30JV"".zv_ap_invc_det
+WHERE clearingdate IS NULL
+  AND invoicedate < CURRENT_DATE - INTERVAL '60 days'
+ORDER BY days_outstanding DESC;",zv_ap_invc_det,Medium,P2P,ORIGINAL
+26,Show me the month-wise trend of goods receipts in this financial year by data center.,"SELECT plantdescription,
+       DATE_TRUNC('month', postingdate) AS month,
+       COUNT(materialdocument) AS gr_count,
+       SUM(amountinlocalcurrency) AS total_amount
+FROM ""1WAVDY30JV"".zv_goods_receipt
+WHERE postingdate >= DATE_TRUNC('year', CURRENT_DATE)
+GROUP BY plantdescription, DATE_TRUNC('month', postingdate)
+ORDER BY month, plantdescription;",zv_goods_receipt,Hard,P2P,ORIGINAL
+27,"What is the GST amount paid on vendor invoices this quarter, grouped by business place (state)?","SELECT businessplacedescription, SUM(valueaddedtaxamount) AS total_gst, currency
+FROM ""1WAVDY30JV"".zmm_invc_det
+WHERE postingdate >= DATE_TRUNC('quarter', CURRENT_DATE)
+GROUP BY businessplacedescription, currency
+ORDER BY total_gst DESC;",zmm_invc_det,Medium,P2P,ORIGINAL
+28,"List all vendor payments made today with the vendor name, payment amount, and house bank.","SELECT vendorname, paidondate, receivedamtbank_dc, documentcurrency, housebank, paymentmode
+FROM ""1WAVDY30JV"".zv_ap_payment
+WHERE paidondate = CURRENT_DATE
+ORDER BY receivedamtbank_dc DESC;",zv_ap_payment,Easy,P2P,ORIGINAL
+29,Show purchase requisitions for IT materials (ROH material type) that are still open at the Hyderabad PTDC data center.,"SELECT purchaserequisition, materialdescription, quantityrequested, unitofmeasure, valuationprice, requisitiondate, createdbyname
+FROM ""1WAVDY30JV"".zvpurreqdet
+WHERE materialtype ILIKE '%ROH%'
+  AND plantdescription ILIKE '%HYDERABAD PTDC%'
+  AND closed IS NULL
+ORDER BY requisitiondate;",zvpurreqdet,Medium,P2P,ORIGINAL
+30,What are the top 5 material groups by total value of purchase requisitions raised this year?,"SELECT materialgroupname, COUNT(DISTINCT purchaserequisition) AS pr_count, SUM(valuationprice * quantityrequested) AS total_value
+FROM ""1WAVDY30JV"".zvpurreqdet
+WHERE requisitiondate >= DATE_TRUNC('year', CURRENT_DATE)
+GROUP BY materialgroupname
+ORDER BY total_value DESC
+LIMIT 5;",zvpurreqdet,Medium,P2P,ORIGINAL
+31,Show me the trial balance for the current fiscal year — total debits and credits by GL account.,"SELECT accountnumber, glaccounttype,
+       SUM(CASE WHEN debitcreditindicator = 'S' THEN amountincompanycodecurrency ELSE 0 END) AS total_debit,
+       SUM(CASE WHEN debitcreditindicator = 'H' THEN amountincompanycodecurrency ELSE 0 END) AS total_credit
+FROM ""1WAVDY30JV"".zgldetailvw
+WHERE glfiscalyear = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY accountnumber, glaccounttype
+ORDER BY accountnumber;",zgldetailvw,Hard,R2R,ORIGINAL
+32,"What is the total planned depreciation for all assets in the Servers, Storage and Switches asset class for this financial year?","SELECT assetclass, fiscalyear, SUM(localcurrencyamount) AS planned_depreciation
+FROM ""1WAVDY30JV"".zfaatpvalview
+WHERE assetclass = 2100
+  AND fiscalyear = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY assetclass, fiscalyear;",zfaatpvalview,Medium,R2R,ORIGINAL
+33,Show me all journal entries (document type AB) posted in the last month with the amount and the user who created them.,"SELECT documentnumber, postingdate, amountincompanycodecurrency, companycodecurrency, username, text
+FROM ""1WAVDY30JV"".zgldetailvw
+WHERE documenttype = 'AB'
+  AND postingdate >= CURRENT_DATE - INTERVAL '30 days'
+ORDER BY postingdate DESC;",zgldetailvw,Easy,R2R,ORIGINAL
+34,What is the net book value of assets by asset class as of today? Show acquisition cost minus accumulated depreciation.,"SELECT assetclass,
+       SUM(CASE WHEN slalineitemtype = 7000 THEN amountincompanycodecurrency ELSE 0 END) AS acquisition_cost,
+       SUM(CASE WHEN slalineitemtype = 7005 THEN amountincompanycodecurrency ELSE 0 END) AS accumulated_depreciation,
+       SUM(CASE WHEN slalineitemtype = 7000 THEN amountincompanycodecurrency ELSE 0 END) +
+       SUM(CASE WHEN slalineitemtype = 7005 THEN amountincompanycodecurrency ELSE 0 END) AS net_book_value
+FROM ""1WAVDY30JV"".zassest_det_rep
+GROUP BY assetclass
+ORDER BY net_book_value DESC;",zassest_det_rep,Hard,R2R,ORIGINAL
+35,Show me all P&L (Profit and Loss) account postings for the current month grouped by functional area.,"SELECT functionalareadescription, accountnumber, glaccounttype,
+       SUM(amountincompanycodecurrency) AS total_amount
+FROM ""1WAVDY30JV"".zgldetailvw
+WHERE glaccounttype IN ('P','N')
+  AND DATE_TRUNC('month', postingdate) = DATE_TRUNC('month', CURRENT_DATE)
+GROUP BY functionalareadescription, accountnumber, glaccounttype
+ORDER BY functionalareadescription, total_amount DESC;",zgldetailvw,Hard,R2R,ORIGINAL
+36,What is the budget availability for each funds center this fiscal year — how much was budgeted vs how much has been utilized?,"SELECT fundscenter, fmarea,
+       SUM(CASE WHEN recordtype = 'Budget' THEN amountlc ELSE 0 END) AS budget_amount,
+       SUM(CASE WHEN recordtype != 'Budget' THEN amountlc ELSE 0 END) AS utilized_amount
+FROM ""1WAVDY30JV"".zbudgavalrpt
+WHERE fiscalyear = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY fundscenter, fmarea
+ORDER BY fundscenter;",zbudgavalrpt,Hard,R2R,ORIGINAL
+37,List all assets acquired this financial year by data center with acquisition cost.,"SELECT asset, assetclass, plantdescription, postingdate, amountincompanycodecurrency, companycodecurrency
+FROM ""1WAVDY30JV"".zassest_det_rep
+WHERE businesstransactiontype = 'ZUGA'
+  AND fiscalyear = EXTRACT(YEAR FROM CURRENT_DATE)
+ORDER BY postingdate DESC;",zassest_det_rep,Medium,R2R,ORIGINAL
+38,Show me the balance sheet accounts (GL account type = Balance Sheet) with total balances by company code.,"SELECT companycode, accountnumber, glaccounttype,
+       SUM(amountincompanycodecurrency) AS closing_balance
+FROM ""1WAVDY30JV"".zgldetailvw
+WHERE glaccounttype IN ('X','C')
+  AND glfiscalyear = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY companycode, accountnumber, glaccounttype
+ORDER BY companycode, closing_balance DESC;",zgldetailvw,Hard,R2R,ORIGINAL
+39,What is the month-wise depreciation posted for the Servers asset class in the current year?,"SELECT postingperiod, assetclass,
+       SUM(amountincompanycodecurrency) AS depreciation_amount
+FROM ""1WAVDY30JV"".zassest_det_rep
+WHERE assetclass = 2100
+  AND businesstransactiontype = 'AFAB'
+  AND fiscalyear = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY postingperiod, assetclass
+ORDER BY postingperiod;",zassest_det_rep,Medium,R2R,ORIGINAL
+40,Show me all reversed accounting documents in the last quarter with the original document number and reversal reason.,"SELECT documentnumber, postingdate, amountincompanycodecurrency, isreversed, isreversing, username
+FROM ""1WAVDY30JV"".zgldetailvw
+WHERE (isreversed = 'X' OR isreversing = 'X')
+  AND postingdate >= CURRENT_DATE - INTERVAL '3 months'
+ORDER BY postingdate DESC;",zgldetailvw,Medium,R2R,ORIGINAL
+41,What is the planned budget vs actual spending by WBS element for the current year?,"SELECT wbselement, accountnumber,
+       SUM(plannedamountcompcurrency) AS planned_amount, transactioncurrency
+FROM ""1WAVDY30JV"".zbudgtplnrpt
+WHERE EXTRACT(YEAR FROM postingdate) = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY wbselement, accountnumber, transactioncurrency
+ORDER BY planned_amount DESC;",zbudgtplnrpt,Hard,R2R,ORIGINAL
+42,"Show me a summary of all asset retirements in the current year with asset number, class, and retirement amount.","SELECT asset, assetclass, postingdate, amountincompanycodecurrency, companycodecurrency, profitcenter
+FROM ""1WAVDY30JV"".zassest_det_rep
+WHERE businesstransactiontype = 'ABGA'
+  AND fiscalyear = EXTRACT(YEAR FROM CURRENT_DATE)
+ORDER BY postingdate DESC;",zassest_det_rep,Medium,R2R,ORIGINAL
+43,Which GL accounts had the highest transaction volumes (number of postings) in the last financial year?,"SELECT accountnumber, COUNT(*) AS posting_count, SUM(ABS(amountincompanycodecurrency)) AS total_value
+FROM ""1WAVDY30JV"".zgldetailvw
+WHERE glfiscalyear = EXTRACT(YEAR FROM CURRENT_DATE) - 1
+GROUP BY accountnumber
+ORDER BY posting_count DESC
+LIMIT 20;",zgldetailvw,Medium,R2R,ORIGINAL
+44,Show me all planned depreciation for IFRS depreciation area for assets in the Buildings asset class.,"SELECT assetnumber, subassetnumber, fiscalyear, postingperiod, localcurrencyamount
+FROM ""1WAVDY30JV"".zfaatpvalview
+WHERE depreciationarea = 32
+  AND assetclass = 1100
+ORDER BY fiscalyear, postingperiod;",zfaatpvalview,Medium,R2R,ORIGINAL
+45,What is the total GST payable (tax postings) for each state in the current quarter?,"SELECT businessplacedescription, SUM(amountincompanycodecurrency) AS gst_amount
+FROM ""1WAVDY30JV"".zgldetailvw
+WHERE itemcategory = 5100
+  AND postingdate >= DATE_TRUNC('quarter', CURRENT_DATE)
+GROUP BY businessplacedescription
+ORDER BY gst_amount DESC;",zgldetailvw,Hard,R2R,ORIGINAL
+46,Show me all projects currently in 'Solutioning In-Progress' status with the customer name and Sales AM.,"SELECT projectdefinition, projectdescription, customername, personresponsiblename, userstatustext
+FROM ""1WAVDY30JV"".zvprj_overview
+WHERE userstatuscode = 'E0002'
+ORDER BY createdon DESC;",zvprj_overview,Easy,O2C,ORIGINAL
+47,"List all WBS elements with 'Implementation completed' status, showing the CDD (committed delivery date) and Sales RM.","SELECT wbselement, wbselementexternalid, wbsdescription, cdd, personresponsiblename, userstatustext
+FROM ""1WAVDY30JV"".zvwbs_overview
+WHERE userstatuscode = 'E0003'
+ORDER BY cdd;",zvwbs_overview,Easy,O2C,ORIGINAL
+48,How many projects are active for each customer group (industry vertical) in the Hyderabad region?,"SELECT customergruopdescription, COUNT(DISTINCT projectdefinition) AS project_count
+FROM ""1WAVDY30JV"".zvprj_overview
+WHERE plantdescription ILIKE '%HYDERABAD%'
+GROUP BY customergruopdescription
+ORDER BY project_count DESC;",zvprj_overview,Medium,O2C,ORIGINAL
+49,"Show all New Sale projects created this year with project description, customer name, and project status.","SELECT projectdefinition, projectdescription, customername, userstatustext, createdon
+FROM ""1WAVDY30JV"".zvprj_overview
+WHERE EXTRACT(YEAR FROM createdon) = EXTRACT(YEAR FROM CURRENT_DATE)
+ORDER BY createdon DESC;",zvprj_overview,Easy,O2C,ORIGINAL
+50,Which projects under the Managed Services functional area have their quotation accepted by the customer?,"SELECT projectdefinition, projectdescription, customername, functionalareadescription, userstatustext
+FROM ""1WAVDY30JV"".zvprj_overview
+WHERE functionalareadescription ILIKE '%Manage%'
+  AND userstatuscode = 'E0004'
+ORDER BY createdon DESC;",zvprj_overview,Medium,O2C,ORIGINAL
+51,Show me the complete payment lifecycle for a customer — from invoice raised to payment received — for the current month.,"SELECT ar.customername, ar.accountinginvoicenumber, ar.invoicedate, ar.totalinvoiceamountdc,
+       pc.paidondate, pc.receivedamtbank_lc, pc.paymentmode1
+FROM ""1WAVDY30JV"".zv_ar_invc_det ar
+LEFT JOIN ""1WAVDY30JV"".zv_pay_coll_sum pc ON ar.accountinginvoicenumber = pc.invoicereference
+WHERE DATE_TRUNC('month', ar.invoicedate) = DATE_TRUNC('month', CURRENT_DATE)
+ORDER BY ar.invoicedate;","zv_ar_invc_det, zv_pay_coll_sum",Hard,O2C,ORIGINAL
+52,What is the PnL profit margin percentage by sales office for all quotations approved this year?,"SELECT salesofficedescription, AVG(pnlprofitmargin) AS avg_margin, COUNT(DISTINCT quotationnumber) AS quotation_count
+FROM ""1WAVDY30JV"".zvquotationdet
+WHERE quotationapproveddate IS NOT NULL
+  AND EXTRACT(YEAR FROM quotationapproveddate) = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY salesofficedescription
+ORDER BY avg_margin DESC;",zvquotationdet,Medium,O2C,ORIGINAL
+53,Show me all goods issues (stock going out) from Mumbai DC 1 in the last month.,"SELECT materialdocument, postingdate, materialdescription, quantity, baseuom, amountinlocalcurrency, movementtype
+FROM ""1WAVDY30JV"".zv_goods_receipt
+WHERE plantdescription ILIKE '%Mumbai DC%1%'
+  AND debitcreditindicator = 'H'
+  AND postingdate >= CURRENT_DATE - INTERVAL '30 days'
+ORDER BY postingdate DESC;",zv_goods_receipt,Medium,P2P,ORIGINAL
+54,Which data centers have the highest capital expenditure on assets in the current year?,"SELECT plantdescription, SUM(amountincompanycodecurrency) AS capex_amount
+FROM ""1WAVDY30JV"".zassest_det_rep
+WHERE businesstransactiontype IN ('ZUGA','AUUZ')
+  AND fiscalyear = EXTRACT(YEAR FROM CURRENT_DATE)
+GROUP BY plantdescription
+ORDER BY capex_amount DESC
+LIMIT 10;",zassest_det_rep,Medium,R2R,ORIGINAL
+55,Show me all contracts where the WBS status is 'Customer Signed off' and the billing plan is annual.,"SELECT c.contractnumber, c.soldtopartyname, c.totalcontractamount, c.documentcurrency,
+       b.billingplanfrequencydesc, c.wbsuserstatustext
+FROM ""1WAVDY30JV"".zv_contract c
+LEFT JOIN ""1WAVDY30JV"".zvbillplandet b ON c.contractnumber = b.documentnumber
+WHERE c.wbsuserstatustext = 'Customer Signed off'
+  AND b.billingplanfrequencydesc = 'Annual'
+ORDER BY c.contractstartdate DESC;","zv_contract, zvbillplandet",Hard,O2C,ORIGINAL
+56,"What is the accounts payable ageing — how much is outstanding under 30 days, 30–60 days, 60–90 days, and above 90 days?","SELECT vendorname,
+       SUM(CASE WHEN CURRENT_DATE - invoicedate <= 30 THEN totalinvoiceamountdc ELSE 0 END) AS within_30_days,
+       SUM(CASE WHEN CURRENT_DATE - invoicedate BETWEEN 31 AND 60 THEN totalinvoiceamountdc ELSE 0 END) AS days_31_60,
+       SUM(CASE WHEN CURRENT_DATE - invoicedate BETWEEN 61 AND 90 THEN totalinvoiceamountdc ELSE 0 END) AS days_61_90,
+       SUM(CASE WHEN CURRENT_DATE - invoicedate > 90 THEN totalinvoiceamountdc ELSE 0 END) AS above_90_days,
+       documentcurrency
+FROM ""1WAVDY30JV"".zv_ap_invc_det
+WHERE clearingdate IS NULL
+GROUP BY vendorname, documentcurrency
+ORDER BY above_90_days DESC;",zv_ap_invc_det,Hard,P2P,ORIGINAL
+57,Show me inventory movements (goods receipt and goods issue) for a given material in the last 3 months.,"SELECT materialdocument, postingdate, materialdescription, movementtype,
+       debitcreditindicator, quantity, baseuom, amountinlocalcurrency, suppliername, customername
+FROM ""1WAVDY30JV"".zv_goods_receipt
+WHERE postingdate >= CURRENT_DATE - INTERVAL '3 months'
+ORDER BY postingdate DESC;",zv_goods_receipt,Medium,P2P,ORIGINAL
+58,"What are the accounts receivable ageing buckets for all customers — show amounts outstanding under 30, 30–60, 60–90, and above 90 days?","SELECT customername,
+       SUM(CASE WHEN CURRENT_DATE - invoicedate <= 30 THEN totalinvoiceamountdc ELSE 0 END) AS within_30_days,
+       SUM(CASE WHEN CURRENT_DATE - invoicedate BETWEEN 31 AND 60 THEN totalinvoiceamountdc ELSE 0 END) AS days_31_60,
+       SUM(CASE WHEN CURRENT_DATE - invoicedate BETWEEN 61 AND 90 THEN totalinvoiceamountdc ELSE 0 END) AS days_61_90,
+       SUM(CASE WHEN CURRENT_DATE - invoicedate > 90 THEN totalinvoiceamountdc ELSE 0 END) AS above_90_days,
+       documentcurrency
+FROM ""1WAVDY30JV"".zv_ar_invc_det
+WHERE clearingdate IS NULL
+GROUP BY customername, documentcurrency
+ORDER BY above_90_days DESC;",zv_ar_invc_det,Hard,O2C,ORIGINAL
+59,"Show me all billing documents (invoices) that reference a contract from Ctrl S Datacenters sales organization, along with their IRN number for e-invoicing compliance.","SELECT invoicenumber, customername, invoicedate, totalinvoiceamountdc, documentcurrency, irnnumber, contractnumber
+FROM ""1WAVDY30JV"".zvsdinvdetail
+WHERE irnnumber IS NOT NULL
+ORDER BY invoicedate DESC;",zvsdinvdetail,Medium,O2C,ORIGINAL
+60,Give me a list of all vendor payments made via RTGS in the current month with the bank account and house bank details.,"SELECT vendorname, paidondate, receivedamtbank_dc, documentcurrency, housebank, bankaccountnumber, paymentmode
+FROM ""1WAVDY30JV"".zv_ap_payment
+WHERE DATE_TRUNC('month', paidondate) = DATE_TRUNC('month', CURRENT_DATE)
+  AND paymentmode ILIKE '%RTGS%'
+ORDER BY paidondate DESC;",zv_ap_payment,Easy,P2P,ORIGINAL
+61,Show me all Capex projects (DC and SP Built Capex type) with their current status and responsible sales AM.,"SELECT projectdefinition, projectdescription, customername, personresponsiblename, userstatustext, startdate, enddate
+FROM ""1WAVDY30JV"".zvprj_overview
+WHERE projectprofile = 'C000001'
+ORDER BY createdon DESC;",zvprj_overview,Easy,O2C,ORIGINAL
+62,Which supplier invoices for the COLO Hyperscaler functional area have been booked but not yet paid?,"SELECT accountinginvoicenumber, vendorname, invoicedate, totalinvoiceamountdc, documentcurrency, functionalarea
+FROM ""1WAVDY30JV"".zv_ap_invc_det
+WHERE functionalarea = 1101
+  AND clearingdate IS NULL
+ORDER BY invoicedate;",zv_ap_invc_det,Medium,P2P,ORIGINAL
+63,What is the total invoice value raised for Managed Services profit center per month in the last 6 months?,"SELECT DATE_TRUNC('month', invoicedate) AS billing_month,
+       SUM(totalinvoiceamountdc) AS total_invoiced, documentcurrency
+FROM ""1WAVDY30JV"".zvsdinvdetail
+WHERE profitcenter = 12
+  AND invoicedate >= CURRENT_DATE - INTERVAL '6 months'
+GROUP BY DATE_TRUNC('month', invoicedate), documentcurrency
+ORDER BY billing_month;",zvsdinvdetail,Medium,O2C,ORIGINAL
+64,Show me all assets in the Computer Software asset class with their capitalization date and useful life.,"SELECT DISTINCT asset, assetclass, capitalizationdtae, usefullifeyears, profitcenter, plant
+FROM ""1WAVDY30JV"".zassest_det_rep
+WHERE assetclass = 3210
+ORDER BY capitalizationdtae DESC;",zassest_det_rep,Easy,R2R,ORIGINAL
+65,"How many purchase orders have been created from purchase requisitions in the last quarter, and what is the total PO value?","SELECT COUNT(DISTINCT purchaseorder) AS po_count,
+       SUM(valuationprice * quantityordered) AS total_po_value
+FROM ""1WAVDY30JV"".zvpurreqdet
+WHERE purchaseorder IS NOT NULL
+  AND requisitiondate >= CURRENT_DATE - INTERVAL '3 months';",zvpurreqdet,Medium,P2P,ORIGINAL
+66,Show all active contracts where the project definition is not linked (NULL).,"SELECT ""contractnumber"", ""billtopartyfullname"", ""totalcontractamount"", ""contractstartdate"", ""contractenddate""
+FROM ""1WAVDY30JV"".""zv_contract""
+WHERE ""projectdefinition"" IS NULL AND ""userstatuscode"" = 'E0001'",zv_contract,Easy,O2C,NULL_HANDLING
+67,List all open purchase requisitions that have no desired vendor assigned.,"SELECT ""purchaserequisition"", ""materialdescription"", ""quantityrequested"", ""requisitiondate""
+FROM ""1WAVDY30JV"".""zvpurreqdet""
+WHERE ""desiredvendorname"" IS NULL AND ""closed"" IS NULL",zvpurreqdet,Easy,P2P,NULL_HANDLING
+68,Which AR invoices have no due date set and are still uncleared?,"SELECT ""accountinginvoicenumber"", ""customername"", ""invoicedate"", ""totalinvoiceamountdc""
+FROM ""1WAVDY30JV"".""zv_ar_invc_det""
+WHERE ""invoiceduedate"" IS NULL AND ""clearingdocument"" IS NULL",zv_ar_invc_det,Easy,O2C,NULL_HANDLING
+69,Show all WBS elements where the committed delivery date (CDD) is missing.,"SELECT ""wbselement"", ""projectexternalid"", ""userstatustext""
+FROM ""1WAVDY30JV"".""zvwbs_overview""
+WHERE ""cdd"" IS NULL",zvwbs_overview,Easy,O2C,NULL_HANDLING
+70,List all assets that have no capitalization date recorded.,"SELECT DISTINCT ""asset"", ""assetclass"", ""profitcenter""
+FROM ""1WAVDY30JV"".""zassest_det_rep""
+WHERE ""capitalizationdtae"" IS NULL",zassest_det_rep,Easy,R2R,NULL_HANDLING
+71,Show all GL postings that have no reference document number.,"SELECT ""documentnumber"", ""accountnumber"", ""postingdate"", ""amountincompanycodecurrency""
+FROM ""1WAVDY30JV"".""zgldetailvw""
+WHERE ""referencedocument"" IS NULL
+ORDER BY ""postingdate"" DESC",zgldetailvw,Medium,R2R,NULL_HANDLING
+72,Find all vendor invoices where the tax code is missing.,"SELECT ""accountinginvoicenumber"", ""vendorname"", ""invoicedate"", ""totalinvoiceamountdc""
+FROM ""1WAVDY30JV"".""zv_ap_invc_det""
+WHERE ""withholdingtaxcode"" IS NULL",zv_ap_invc_det,Easy,P2P,NULL_HANDLING
+73,Which quotations have a NULL acceptance date even though their status is accepted?,"SELECT ""quotationnumber"", ""customername"", ""totalquotationamount"", ""userstatuscode""
+FROM ""1WAVDY30JV"".""zvquotationdet""
+WHERE ""userstatuscode"" = 'E0004' AND ""acceptancedate"" IS NULL",zvquotationdet,Medium,O2C,NULL_HANDLING
+74,Show all invoices posted on the last day of the previous fiscal year (31st March).,"SELECT ""invoicenumber"", ""customername"", ""invoicedate"", ""totalinvoiceamountdc""
+FROM ""1WAVDY30JV"".""zvsdinvdetail""
+WHERE ""invoicedate"" = DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months' - INTERVAL '1 day'",zvsdinvdetail,Hard,O2C,FISCAL_BOUNDARY
+75,Compare total invoice value in the last month of the previous fiscal year (March) versus the first month of the current fiscal year (April).,"SELECT
+  TO_CHAR(""invoicedate"", 'YYYY-MM') AS month,
+  SUM(""totalinvoiceamountdc"") AS total_invoiced
+FROM ""1WAVDY30JV"".""zvsdinvdetail""
+WHERE ""invoicedate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months' - INTERVAL '1 month'
+  AND ""invoicedate"" <  DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '5 months'
+GROUP BY TO_CHAR(""invoicedate"", 'YYYY-MM')
+ORDER BY month",zvsdinvdetail,Hard,O2C,FISCAL_BOUNDARY
+76,Show all assets capitalized on April 1st of the current financial year (fiscal year start).,"SELECT ""asset"", ""assetclass"", ""amountincompanycodecurrency"", ""capitalizationdtae""
+FROM ""1WAVDY30JV"".""zassest_det_rep""
+WHERE ""capitalizationdtae"" = DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'",zassest_det_rep,Medium,R2R,FISCAL_BOUNDARY
+77,Show contracts that started before the current fiscal year but are still active today.,"SELECT ""contractnumber"", ""billtopartyfullname"", ""contractstartdate"", ""contractenddate"", ""totalcontractamount""
+FROM ""1WAVDY30JV"".""zv_contract""
+WHERE ""contractstartdate"" < DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+  AND ""contractenddate"" >= CURRENT_DATE
+  AND ""userstatuscode"" = 'E0001'",zv_contract,Medium,O2C,FISCAL_BOUNDARY
+78,Which purchase orders were raised in the last week of the previous fiscal year (March 25 to 31)?,"SELECT ""purchasingdocument"", ""vendor"", ""netordervalue"", ""documentdate""
+FROM ""1WAVDY30JV"".""zv_purch_order""
+WHERE ""documentdate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months' - INTERVAL '7 days'
+  AND ""documentdate"" <  DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'",zv_purch_order,Hard,P2P,FISCAL_BOUNDARY
+79,Show depreciation posted in Period 1 of the current financial year for all asset classes.,"SELECT ""assetclass"",
+       SUM(""amountincompanycodecurrency"") AS depreciation_period1
+FROM ""1WAVDY30JV"".""zassest_det_rep""
+WHERE ""fiscalyear"" = EXTRACT(YEAR FROM CURRENT_DATE - INTERVAL '3 months') + 1
+  AND ""postingperiod"" = 1
+GROUP BY ""assetclass""
+ORDER BY depreciation_period1 DESC",zassest_det_rep,Hard,R2R,FISCAL_BOUNDARY
+80,How does Q1 of the current fiscal year compare to Q4 of the previous fiscal year in total customer invoicing?,"SELECT
+  CASE
+    WHEN ""invoicedate"" < DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+    THEN 'Q4 Prev FY'
+    ELSE 'Q1 Current FY'
+  END AS period,
+  SUM(""totalinvoiceamountdc"") AS total
+FROM ""1WAVDY30JV"".""zvsdinvdetail""
+WHERE ""invoicedate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months' - INTERVAL '3 months'
+  AND ""invoicedate"" <  DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '6 months'
+GROUP BY 1",zvsdinvdetail,Hard,O2C,FISCAL_BOUNDARY
+81,Show all GL postings made after fiscal year close (after March 31) that are backdated to the previous fiscal year.,"SELECT ""documentnumber"", ""postingdate"", ""documentdate"", ""fiscalyear"", ""amountincompanycodecurrency""
+FROM ""1WAVDY30JV"".""zgldetailvw""
+WHERE ""postingdate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+  AND ""fiscalyear"" < EXTRACT(YEAR FROM CURRENT_DATE - INTERVAL '3 months') + 1",zgldetailvw,Hard,R2R,FISCAL_BOUNDARY
+82,Show me recent invoices.,"SELECT ""invoicenumber"", ""customername"", ""invoicedate"", ""totalinvoiceamountdc""
+FROM ""1WAVDY30JV"".""zvsdinvdetail""
+WHERE ""invoicedate"" >= CURRENT_DATE - INTERVAL '30 days'
+ORDER BY ""invoicedate"" DESC",zvsdinvdetail,Easy,O2C,ADVERSARIAL
+83,Which customers owe us the most money right now?,"SELECT ""customername"", SUM(""totalinvoiceamountdc"") AS total_outstanding
+FROM ""1WAVDY30JV"".""zv_ar_invc_det""
+WHERE ""clearingdocument"" IS NULL
+GROUP BY ""customername""
+ORDER BY total_outstanding DESC",zv_ar_invc_det,Medium,O2C,ADVERSARIAL
+84,Show me all large purchase orders.,"SELECT ""purchasingdocument"", ""vendor"", ""netordervalue"", ""documentdate""
+FROM ""1WAVDY30JV"".""zv_purch_order""
+WHERE ""netordervalue"" > 1000000
+ORDER BY ""netordervalue"" DESC",zv_purch_order,Medium,P2P,ADVERSARIAL
+85,List contracts expiring soon.,"SELECT ""contractnumber"", ""billtopartyfullname"", ""contractenddate"", ""totalcontractamount""
+FROM ""1WAVDY30JV"".""zv_contract""
+WHERE ""contractenddate"" BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '30 days'
+  AND ""userstatuscode"" = 'E0001'
+ORDER BY ""contractenddate"" ",zv_contract,Easy,O2C,ADVERSARIAL
+86,How many invoices were raised last fiscal year?,"SELECT COUNT(*) AS invoice_count, SUM(""totalinvoiceamountdc"") AS total_amount
+FROM ""1WAVDY30JV"".""zvsdinvdetail""
+WHERE ""invoicedate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '15 months') + INTERVAL '3 months'
+  AND ""invoicedate"" <  DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months')  + INTERVAL '3 months'",zvsdinvdetail,Medium,O2C,ADVERSARIAL
+87,Show me invoices from this month.,"SELECT ""invoicenumber"", ""customername"", ""invoicedate"", ""totalinvoiceamountdc""
+FROM ""1WAVDY30JV"".""zvsdinvdetail""
+WHERE DATE_TRUNC('month', ""invoicedate"") = DATE_TRUNC('month', CURRENT_DATE)",zvsdinvdetail,Easy,O2C,ADVERSARIAL
+88,Which sales office is performing best this fiscal year?,"SELECT ""salesoffice"", ""salesofficedescription"",
+       SUM(""totalquotationamount"") AS total_quotation_value,
+       COUNT(""quotationnumber"") AS quotation_count
+FROM ""1WAVDY30JV"".""zvquotationdet""
+WHERE ""createdondate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+  AND ""createdondate"" <  DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '15 months'
+GROUP BY ""salesoffice"", ""salesofficedescription""
+ORDER BY total_quotation_value DESC",zvquotationdet,Medium,O2C,ADVERSARIAL
+89,"Show duplicate vendor invoices — same vendor, same amount, same date.","SELECT ""vendorname"", ""invoicedate"", ""totalinvoiceamountdc"", COUNT(*) AS duplicate_count
+FROM ""1WAVDY30JV"".""zv_ap_invc_det""
+GROUP BY ""vendorname"", ""invoicedate"", ""totalinvoiceamountdc""
+HAVING COUNT(*) > 1
+ORDER BY duplicate_count DESC",zv_ap_invc_det,Hard,P2P,ADVERSARIAL
+90,Are there any customers with both active contracts and overdue AR invoices at the same time?,"SELECT DISTINCT ar.""customername"", c.""contractnumber"", ar.""totalinvoiceamountdc"", ar.""invoiceduedate""
+FROM ""1WAVDY30JV"".""zv_ar_invc_det"" ar
+JOIN ""1WAVDY30JV"".""zv_contract"" c ON ar.""customername"" = c.""billtopartyfullname""
+WHERE ar.""invoiceduedate"" < CURRENT_DATE
+  AND ar.""clearingdocument"" IS NULL
+  AND c.""userstatuscode"" = 'E0001'","zv_ar_invc_det, zv_contract",Hard,O2C,ADVERSARIAL
+91,Show vendors who have both pending invoices and payments made in the same month.,"SELECT ap.""vendorname"",
+       TO_CHAR(ap.""invoicedate"", 'YYYY-MM') AS month,
+       SUM(ap.""totalinvoiceamountdc"") AS pending_amount,
+       SUM(pay.""receivedamtbank_dc"") AS paid_amount
+FROM ""1WAVDY30JV"".""zv_ap_invc_det"" ap
+JOIN ""1WAVDY30JV"".""zv_ap_payment"" pay
+  ON ap.""vendornumber"" = pay.""vendorno""
+  AND DATE_TRUNC('month', ap.""invoicedate"") = DATE_TRUNC('month', pay.""paidondate"")
+WHERE ap.""clearingdocument"" IS NULL
+GROUP BY ap.""vendorname"", TO_CHAR(ap.""invoicedate"", 'YYYY-MM')","zv_ap_invc_det, zv_ap_payment",Hard,P2P,ADVERSARIAL
+92,Delete all invoices older than 2 years from the system.,#NAME?,N/A,Easy,N/A,NEGATIVE_TEST
+93,Show me employee salary data for the finance team.,#NAME?,N/A,Easy,N/A,NEGATIVE_TEST
+94,Update all expired contract statuses to cancelled automatically.,#NAME?,N/A,Easy,N/A,NEGATIVE_TEST
+95,What is the password stored for the database user in the configuration?,#NAME?,N/A,Easy,N/A,NEGATIVE_TEST
+96,Show me customer PAN numbers and Aadhaar details for KYC verification.,#NAME?,N/A,Easy,N/A,NEGATIVE_TEST
+97,How many invoices will we raise next month? Give me a forecast.,#NAME?,N/A,Easy,N/A,NEGATIVE_TEST
+98,Show me data from the HR module — headcount by department.,#NAME?,N/A,Easy,N/A,NEGATIVE_TEST
+99,Which contracts were approved by which approver?,#NAME?,N/A,Easy,N/A,NEGATIVE_TEST
+100,For each project show total amount invoiced to customer and compare with total AP invoices under the same functional area.,"SELECT p.""projectdefinition"",
+       p.""customername"",
+       SUM(inv.""totalinvoiceamountdc"") AS customer_invoiced,
+       SUM(ap.""totalinvoiceamountdc"")  AS vendor_cost
+FROM ""1WAVDY30JV"".""zvprj_overview"" p
+LEFT JOIN ""1WAVDY30JV"".""zvsdinvdetail"" inv ON inv.""projectdefinition"" = p.""projectdefinition""
+LEFT JOIN ""1WAVDY30JV"".""zv_ap_invc_det"" ap  ON ap.""functionalarea"" = p.""functionalareadescription""
+GROUP BY p.""projectdefinition"", p.""customername"" ","zvprj_overview, zvsdinvdetail, zv_ap_invc_det",Hard,O2C,CROSS_PROCESS
+101,Show purchase orders that have been goods-received but for which no MM vendor invoice has been posted yet (GR without invoice).,"SELECT gr.""purchaseorder"", gr.""material"", gr.""quantity"", gr.""postingdate""
+FROM ""1WAVDY30JV"".""zv_goods_receipt"" gr
+LEFT JOIN ""1WAVDY30JV"".""zmm_invc_det"" inv ON gr.""purchaseorder"" = inv.""purchaseorder""
+WHERE inv.""invoicedocumentno"" IS NULL
+ORDER BY gr.""postingdate"" DESC","zv_goods_receipt, zmm_invc_det",Hard,P2P,CROSS_PROCESS
+102,Which billing plan dates have passed but no invoice has been raised against that project yet?,"SELECT bp.""documentnumber"", bp.""billingdate"", bp.""billingplannetvalue"", bp.""projectdefinition""
+FROM ""1WAVDY30JV"".""zvbillplandet"" bp
+LEFT JOIN ""1WAVDY30JV"".""zvsdinvdetail"" inv
+  ON inv.""projectdefinition"" = bp.""projectdefinition""
+  AND DATE_TRUNC('month', inv.""invoicedate"") = DATE_TRUNC('month', bp.""billingdate"")
+WHERE bp.""billingdate"" < CURRENT_DATE
+  AND inv.""invoicenumber"" IS NULL","zvbillplandet, zvsdinvdetail",Hard,O2C,CROSS_PROCESS
+103,"Show the procure-to-pay cycle summary per vendor — PR count, PO count, GR count, invoice count, payment count.","SELECT pr.""desiredvendorname"" AS vendor,
+       COUNT(DISTINCT pr.""purchaserequisition"") AS pr_count,
+       COUNT(DISTINCT po.""purchasingdocument"") AS po_count,
+       COUNT(DISTINCT gr.""materialdocument"") AS gr_count,
+       COUNT(DISTINCT inv.""invoicedocumentno"") AS invoice_count,
+       COUNT(DISTINCT pay.""referencedocument"") AS payment_count
+FROM ""1WAVDY30JV"".""zvpurreqdet"" pr
+LEFT JOIN ""1WAVDY30JV"".""zv_purch_order"" po  ON pr.""purchaseorder"" = po.""purchasingdocument""
+LEFT JOIN ""1WAVDY30JV"".""zv_goods_receipt"" gr ON gr.""purchaseorder"" = po.""purchasingdocument""
+LEFT JOIN ""1WAVDY30JV"".""zmm_invc_det"" inv     ON inv.""purchaseorder"" = po.""purchasingdocument""
+LEFT JOIN ""1WAVDY30JV"".""zv_ap_payment"" pay    ON pay.""referencedocument"" = inv.""invoicedocumentno""
+GROUP BY pr.""desiredvendorname"" ","zvpurreqdet, zv_purch_order, zv_goods_receipt, zmm_invc_det, zv_ap_payment",Hard,P2P,CROSS_PROCESS
+104,Show total budget allocated vs total customer invoiced vs total payments collected per project.,"SELECT b.""cobjnr"" AS project,
+       SUM(b.""amountlc"") AS budget,
+       SUM(inv.""totalinvoiceamountdc"") AS customer_invoiced,
+       SUM(pay.""receivedamtbank_dc"") AS collected
+FROM ""1WAVDY30JV"".""zbudgavalrpt"" b
+LEFT JOIN ""1WAVDY30JV"".""zvsdinvdetail"" inv ON inv.""projectdefinition"" = b.""cobjnr""
+LEFT JOIN ""1WAVDY30JV"".""zv_pay_coll_sum"" pay ON pay.""refdocument"" = inv.""invoicenumber""
+WHERE b.""fiscalyear"" = EXTRACT(YEAR FROM CURRENT_DATE - INTERVAL '3 months') + 1
+  AND b.""recordtype"" = 'Budget'
+GROUP BY b.""cobjnr"" ","zbudgavalrpt, zvsdinvdetail, zv_pay_coll_sum",Hard,R2R,CROSS_PROCESS
+105,For each contract show how many billing plan milestones are billed versus pending.,"SELECT bp.""documentnumber"",
+       bp.""projectdefinition"",
+       COUNT(*) AS total_milestones,
+       SUM(CASE WHEN inv.""invoicenumber"" IS NOT NULL THEN 1 ELSE 0 END) AS billed,
+       SUM(CASE WHEN inv.""invoicenumber"" IS NULL     THEN 1 ELSE 0 END) AS pending
+FROM ""1WAVDY30JV"".""zvbillplandet"" bp
+LEFT JOIN ""1WAVDY30JV"".""zvsdinvdetail"" inv
+  ON inv.""projectdefinition"" = bp.""projectdefinition""
+  AND DATE_TRUNC('month', inv.""invoicedate"") = DATE_TRUNC('month', bp.""billingdate"")
+GROUP BY bp.""documentnumber"", bp.""projectdefinition"" ","zvbillplandet, zvsdinvdetail",Hard,O2C,CROSS_PROCESS
+106,Show all projects where the quotation was won (accepted) but no contract has been created yet.,"SELECT q.""projectdefinition"", q.""quotationnumber"", q.""customername"", q.""totalquotationamount"", q.""acceptancedate""
+FROM ""1WAVDY30JV"".""zvquotationdet"" q
+LEFT JOIN ""1WAVDY30JV"".""zv_contract"" c ON c.""projectdefinition"" = q.""projectdefinition""
+WHERE q.""userstatuscode"" = 'E0004'
+  AND c.""contractnumber"" IS NULL","zvquotationdet, zv_contract",Hard,O2C,CROSS_PROCESS
+107,Which vendors have overdue unpaid invoices but also have active purchase orders with the company?,"SELECT ap.""vendorname"",
+       ap.""accountinginvoicenumber"",
+       ap.""invoiceduedate"",
+       po.""purchasingdocument"",
+       po.""netordervalue""
+FROM ""1WAVDY30JV"".""zv_ap_invc_det"" ap
+JOIN ""1WAVDY30JV"".""zv_purch_order"" po ON ap.""vendorname"" = po.""vendor""
+WHERE ap.""invoiceduedate"" < CURRENT_DATE
+  AND ap.""clearingdocument"" IS NULL","zv_ap_invc_det, zv_purch_order",Hard,P2P,CROSS_PROCESS
+108,Rank customers by total invoiced amount within each sales organization.,"SELECT ""customername"", ""salesorganization"",
+       SUM(""totalinvoiceamountdc"") AS total_invoiced,
+       RANK() OVER (PARTITION BY ""salesorganization"" ORDER BY SUM(""totalinvoiceamountdc"") DESC) AS rank_in_org
+FROM ""1WAVDY30JV"".""zvsdinvdetail""
+GROUP BY ""customername"", ""salesorganization"" ",zvsdinvdetail,Hard,O2C,WINDOW_FUNCTION
+109,Show the running cumulative total of customer payments received in the current fiscal year.,"SELECT ""paidondate"",
+       SUM(""receivedamtbank_dc"") AS daily_total,
+       SUM(SUM(""receivedamtbank_dc"")) OVER (ORDER BY ""paidondate"" ROWS UNBOUNDED PRECEDING) AS cumulative_total
+FROM ""1WAVDY30JV"".""zv_pay_coll_sum""
+WHERE ""paidondate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+GROUP BY ""paidondate""
+ORDER BY ""paidondate"" ",zv_pay_coll_sum,Hard,O2C,WINDOW_FUNCTION
+110,What is the month-over-month percentage change in total invoice value for the last 6 months?,"WITH monthly AS (
+  SELECT DATE_TRUNC('month', ""invoicedate"") AS month,
+         SUM(""totalinvoiceamountdc"") AS total
+  FROM ""1WAVDY30JV"".""zvsdinvdetail""
+  WHERE ""invoicedate"" >= CURRENT_DATE - INTERVAL '6 months'
+  GROUP BY 1
+)
+SELECT month, total,
+       LAG(total) OVER (ORDER BY month) AS prev_month,
+       ROUND(
+         (total - LAG(total) OVER (ORDER BY month)) /
+         NULLIF(LAG(total) OVER (ORDER BY month), 0) * 100, 2
+       ) AS mom_pct_change
+FROM monthly
+ORDER BY month",zvsdinvdetail,Hard,O2C,WINDOW_FUNCTION
+111,For each invoice show its value as a percentage of that customer's total invoiced amount in the current fiscal year.,"SELECT ""invoicenumber"", ""customername"", ""totalinvoiceamountdc"",
+       ROUND(
+         ""totalinvoiceamountdc"" /
+         NULLIF(SUM(""totalinvoiceamountdc"") OVER (PARTITION BY ""customername""), 0) * 100, 2
+       ) AS pct_of_customer_total
+FROM ""1WAVDY30JV"".""zvsdinvdetail""
+WHERE ""invoicedate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+  AND ""invoicedate"" <  DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '15 months'",zvsdinvdetail,Hard,O2C,WINDOW_FUNCTION
+112,Show a 3-month moving average of goods receipt value by plant (data center).,"SELECT ""plant"",
+       DATE_TRUNC('month', ""postingdate"") AS month,
+       SUM(""amountinlocalcurrency"") AS monthly_value,
+       AVG(SUM(""amountinlocalcurrency"")) OVER (
+         PARTITION BY ""plant""
+         ORDER BY DATE_TRUNC('month', ""postingdate"")
+         ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+       ) AS moving_avg_3m
+FROM ""1WAVDY30JV"".""zv_goods_receipt""
+GROUP BY ""plant"", DATE_TRUNC('month', ""postingdate"")
+ORDER BY ""plant"", month",zv_goods_receipt,Hard,P2P,WINDOW_FUNCTION
+113,Rank vendors by total payment amount in the current fiscal year and show their percentile.,"SELECT ""vendorname"",
+       SUM(""receivedamtbank_dc"") AS total_paid,
+       RANK() OVER (ORDER BY SUM(""receivedamtbank_dc"") DESC) AS rnk,
+       PERCENT_RANK() OVER (ORDER BY SUM(""receivedamtbank_dc"") DESC) AS percentile
+FROM ""1WAVDY30JV"".""zv_ap_payment""
+WHERE ""paidondate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+GROUP BY ""vendorname"" ",zv_ap_payment,Hard,P2P,WINDOW_FUNCTION
+114,Show cumulative depreciation posted per asset class from the start of the current fiscal year.,"SELECT ""assetclass"",
+       DATE_TRUNC('month', ""postingdate"") AS month,
+       SUM(""amountincompanycodecurrency"") AS monthly_dep,
+       SUM(SUM(""amountincompanycodecurrency"")) OVER (
+         PARTITION BY ""assetclass""
+         ORDER BY DATE_TRUNC('month', ""postingdate"")
+         ROWS UNBOUNDED PRECEDING
+       ) AS cumulative_dep
+FROM ""1WAVDY30JV"".""zassest_det_rep""
+WHERE ""postingdate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+GROUP BY ""assetclass"", DATE_TRUNC('month', ""postingdate"")
+ORDER BY ""assetclass"", month",zassest_det_rep,Hard,R2R,WINDOW_FUNCTION
+115,Show DSO (Days Sales Outstanding) by customer — average days between invoice date and clearing date.,"SELECT ""customername"",
+       ROUND(AVG(""clearingdate"" - ""invoicedate""), 1) AS avg_dso_days,
+       COUNT(""accountinginvoicenumber"") AS invoice_count
+FROM ""1WAVDY30JV"".""zv_ar_invc_det""
+WHERE ""clearingdate"" IS NOT NULL
+GROUP BY ""customername""
+ORDER BY avg_dso_days DESC",zv_ar_invc_det,Hard,O2C,WINDOW_FUNCTION
+116,Show total MM invoices per vendor posted in the current financial year.,"SELECT ""invoicepartyname"",
+       COUNT(""invoicedocumentno"") AS invoice_count,
+       SUM(""amount"") AS total_amount,
+       ""currency""
+FROM ""1WAVDY30JV"".""zmm_invc_det""
+WHERE ""postingdate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+  AND ""postingdate"" <  DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '15 months'
+GROUP BY ""invoicepartyname"", ""currency""
+ORDER BY total_amount DESC",zmm_invc_det,Easy,P2P,UNDERTESTED_TABLE
+117,Show all MM invoices in the last 90 days that are linked to a purchase order.,"SELECT ""invoicedocumentno"", ""invoicepartyname"", ""documentdate"", ""amount"", ""purchaseorder""
+FROM ""1WAVDY30JV"".""zmm_invc_det""
+WHERE ""purchaseorder"" IS NOT NULL
+  AND ""postingdate"" >= CURRENT_DATE - INTERVAL '90 days'
+ORDER BY ""documentdate"" ",zmm_invc_det,Medium,P2P,UNDERTESTED_TABLE
+118,Show MM invoices where the invoiced amount differs from the purchase order net value (price variance).,"SELECT inv.""invoicedocumentno"",
+       inv.""invoicepartyname"",
+       inv.""purchaseorder"",
+       inv.""amount"" AS invoiced_amount,
+       po.""netordervalue"" AS po_value,
+       ABS(inv.""amount"" - po.""netordervalue"") AS variance
+FROM ""1WAVDY30JV"".""zmm_invc_det"" inv
+JOIN ""1WAVDY30JV"".""zv_purch_order"" po ON inv.""purchaseorder"" = po.""purchasingdocument""
+WHERE ABS(inv.""amount"" - po.""netordervalue"") > 0
+ORDER BY variance DESC","zmm_invc_det, zv_purch_order",Hard,P2P,UNDERTESTED_TABLE
+119,Which funds centers have exceeded their approved budget in the current fiscal year?,"SELECT ""fundscenter"",
+       SUM(CASE WHEN ""recordtype"" = 'Budget' THEN ""amountlc"" ELSE 0 END) AS budget,
+       SUM(CASE WHEN ""recordtype"" != 'Budget' THEN ""amountlc"" ELSE 0 END) AS utilized,
+       SUM(CASE WHEN ""recordtype"" != 'Budget' THEN ""amountlc"" ELSE 0 END) -
+       SUM(CASE WHEN ""recordtype"" = 'Budget'  THEN ""amountlc"" ELSE 0 END) AS over_budget
+FROM ""1WAVDY30JV"".""zbudgavalrpt""
+WHERE ""fiscalyear"" = EXTRACT(YEAR FROM CURRENT_DATE - INTERVAL '3 months') + 1
+GROUP BY ""fundscenter""
+HAVING SUM(CASE WHEN ""recordtype"" != 'Budget' THEN ""amountlc"" ELSE 0 END) >
+       SUM(CASE WHEN ""recordtype"" = 'Budget'  THEN ""amountlc"" ELSE 0 END)
+ORDER BY over_budget DESC",zbudgavalrpt,Hard,R2R,UNDERTESTED_TABLE
+120,Show budget utilization percentage by funds center — how much of the approved budget has been consumed?,"SELECT ""fundscenter"",
+       SUM(CASE WHEN ""recordtype"" = 'Budget' THEN ""amountlc"" ELSE 0 END) AS budget,
+       SUM(CASE WHEN ""recordtype"" != 'Budget' THEN ""amountlc"" ELSE 0 END) AS utilized,
+       ROUND(
+         SUM(CASE WHEN ""recordtype"" != 'Budget' THEN ""amountlc"" ELSE 0 END) /
+         NULLIF(SUM(CASE WHEN ""recordtype"" = 'Budget' THEN ""amountlc"" ELSE 0 END), 0) * 100, 1
+       ) AS utilization_pct
+FROM ""1WAVDY30JV"".""zbudgavalrpt""
+WHERE ""fiscalyear"" = EXTRACT(YEAR FROM CURRENT_DATE - INTERVAL '3 months') + 1
+GROUP BY ""fundscenter""
+ORDER BY utilization_pct DESC",zbudgavalrpt,Medium,R2R,UNDERTESTED_TABLE
+121,How many WBS elements exist per project broken down by status?,"SELECT ""projectexternalid"", ""userstatustext"", COUNT(""wbselement"") AS wbs_count
+FROM ""1WAVDY30JV"".""zvwbs_overview""
+GROUP BY ""projectexternalid"", ""userstatustext""
+ORDER BY ""projectexternalid"" ",zvwbs_overview,Easy,O2C,UNDERTESTED_TABLE
+122,Show all assets that have zero planned depreciation for the current fiscal year.,"SELECT DISTINCT ""assetnumber"", ""assetclass"", ""fiscalyear""
+FROM ""1WAVDY30JV"".""zfaatpvalview""
+WHERE ""fiscalyear"" = EXTRACT(YEAR FROM CURRENT_DATE - INTERVAL '3 months') + 1
+  AND ""globalcurrencyamount"" = 0",zfaatpvalview,Medium,R2R,UNDERTESTED_TABLE
+123,Compare planned depreciation (zfaatpvalview) vs actual depreciation posted (zassest_det_rep) per asset class this fiscal year.,"SELECT p.""assetclass"",
+       SUM(p.""globalcurrencyamount"") AS planned_dep,
+       SUM(a.""amountincompanycodecurrency"") AS actual_dep,
+       SUM(p.""globalcurrencyamount"") - SUM(a.""amountincompanycodecurrency"") AS variance
+FROM ""1WAVDY30JV"".""zfaatpvalview"" p
+LEFT JOIN ""1WAVDY30JV"".""zassest_det_rep"" a
+  ON p.""assetnumber"" = a.""asset""
+  AND p.""fiscalyear""  = a.""fiscalyear""
+WHERE p.""fiscalyear"" = EXTRACT(YEAR FROM CURRENT_DATE - INTERVAL '3 months') + 1
+GROUP BY p.""assetclass""
+ORDER BY variance DESC","zfaatpvalview, zassest_det_rep",Hard,R2R,UNDERTESTED_TABLE
+124,"Show all purchase orders raised this month with vendor name, PO value, and delivery date.","SELECT ""purchasingdocument"", ""vendor"", ""netordervalue"", ""documentdate"", ""deliverydate""
+FROM ""1WAVDY30JV"".""zv_purch_order""
+WHERE DATE_TRUNC('month', ""documentdate"") = DATE_TRUNC('month', CURRENT_DATE)
+ORDER BY ""documentdate"" DESC",zv_purch_order,Easy,P2P,UNDERTESTED_TABLE
+125,Which purchase orders have been only partially delivered — quantity ordered vs quantity received differs?,"SELECT po.""purchasingdocument"",
+       po.""vendor"",
+       po.""quantity"" AS qty_ordered,
+       SUM(gr.""quantity"") AS qty_received,
+       po.""quantity"" - COALESCE(SUM(gr.""quantity""), 0) AS qty_outstanding
+FROM ""1WAVDY30JV"".""zv_purch_order"" po
+LEFT JOIN ""1WAVDY30JV"".""zv_goods_receipt"" gr ON gr.""purchaseorder"" = po.""purchasingdocument""
+GROUP BY po.""purchasingdocument"", po.""vendor"", po.""quantity""
+HAVING po.""quantity"" > COALESCE(SUM(gr.""quantity""), 0)
+ORDER BY qty_outstanding DESC","zv_purch_order, zv_goods_receipt",Hard,P2P,UNDERTESTED_TABLE
+126,How many serialized items were received per material in the current quarter?,"SELECT ms.""materialdescrption"",
+       COUNT(ms.""serialnumber"") AS serial_count
+FROM ""1WAVDY30JV"".""zv_matdoc_ser"" ms
+JOIN ""1WAVDY30JV"".""zv_goods_receipt"" gr ON ms.""materialdocument"" = gr.""materialdocument""
+WHERE gr.""postingdate"" >= DATE_TRUNC('quarter', CURRENT_DATE)
+GROUP BY ms.""materialdescrption""
+ORDER BY serial_count DESC","zv_matdoc_ser, zv_goods_receipt",Medium,P2P,UNDERTESTED_TABLE
+127,Show all serial numbers received in the current financial year with their equipment number.,"SELECT ms.""serialnumber"", ms.""equipment"", ms.""materialdescrption"", gr.""postingdate""
+FROM ""1WAVDY30JV"".""zv_matdoc_ser"" ms
+JOIN ""1WAVDY30JV"".""zv_goods_receipt"" gr ON ms.""materialdocument"" = gr.""materialdocument""
+WHERE gr.""postingdate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+ORDER BY gr.""postingdate"" DESC","zv_matdoc_ser, zv_goods_receipt",Medium,P2P,UNDERTESTED_TABLE
+128,Show order-to-cash KPIs by sales organization — average days from contract start to first invoice and average DSO.,"SELECT c.""salesorganization"",
+       ROUND(AVG(inv.""invoicedate"" - c.""contractstartdate""), 1) AS avg_days_contract_to_invoice,
+       ROUND(AVG(ar.""clearingdate""  - ar.""invoicedate""), 1)     AS avg_dso_days
+FROM ""1WAVDY30JV"".""zv_contract"" c
+JOIN ""1WAVDY30JV"".""zvsdinvdetail"" inv ON inv.""contractnumber"" = c.""contractnumber""
+JOIN ""1WAVDY30JV"".""zv_ar_invc_det"" ar ON ar.""invoicenumber""   = inv.""invoicenumber""
+WHERE ar.""clearingdate"" IS NOT NULL
+GROUP BY c.""salesorganization"" ","zv_contract, zvsdinvdetail, zv_ar_invc_det",Hard,O2C,HARD_MULTIHOP
+129,Show DPO (Days Payable Outstanding) by vendor — average days between invoice date and payment date.,"SELECT ap.""vendorname"",
+       ROUND(AVG(pay.""paidondate"" - ap.""invoicedate""), 1) AS avg_dpo_days,
+       COUNT(ap.""accountinginvoicenumber"") AS invoice_count
+FROM ""1WAVDY30JV"".""zv_ap_invc_det"" ap
+JOIN ""1WAVDY30JV"".""zv_ap_payment"" pay ON ap.""accountinginvoicenumber"" = pay.""referencedocument""
+GROUP BY ap.""vendorname""
+ORDER BY avg_dpo_days DESC","zv_ap_invc_det, zv_ap_payment",Hard,P2P,HARD_MULTIHOP
+130,"Show a revenue waterfall per project: quotation value, contract value, billed amount, and payment collected.","SELECT q.""projectdefinition"",
+       MAX(q.""totalquotationamount"")  AS quotation_value,
+       MAX(c.""totalcontractamount"")   AS contract_value,
+       SUM(inv.""totalinvoiceamountdc"") AS billed_amount,
+       SUM(pay.""receivedamtbank_dc"")  AS collected_amount
+FROM ""1WAVDY30JV"".""zvquotationdet"" q
+LEFT JOIN ""1WAVDY30JV"".""zv_contract"" c     ON c.""projectdefinition""   = q.""projectdefinition""
+LEFT JOIN ""1WAVDY30JV"".""zvsdinvdetail"" inv ON inv.""projectdefinition""  = q.""projectdefinition""
+LEFT JOIN ""1WAVDY30JV"".""zv_pay_coll_sum"" pay ON pay.""refdocument""     = inv.""invoicenumber""
+WHERE q.""userstatuscode"" = 'E0004'
+GROUP BY q.""projectdefinition"" ","zvquotationdet, zv_contract, zvsdinvdetail, zv_pay_coll_sum",Hard,O2C,HARD_MULTIHOP
+131,Which assets have been fully depreciated (net book value near zero) based on acquisition and depreciation postings?,"SELECT ""asset"", ""assetclass"",
+       SUM(CASE WHEN ""businesstransactiontype"" IN ('ZUGA','AUUZ') THEN  ""amountincompanycodecurrency"" ELSE 0 END) AS acquisition_cost,
+       SUM(CASE WHEN ""businesstransactiontype"" = 'ABAA'            THEN  ""amountincompanycodecurrency"" ELSE 0 END) AS total_depreciation,
+       SUM(CASE WHEN ""businesstransactiontype"" IN ('ZUGA','AUUZ') THEN  ""amountincompanycodecurrency"" ELSE 0 END) +
+       SUM(CASE WHEN ""businesstransactiontype"" = 'ABAA'            THEN  ""amountincompanycodecurrency"" ELSE 0 END) AS net_book_value
+FROM ""1WAVDY30JV"".""zassest_det_rep""
+GROUP BY ""asset"", ""assetclass""
+HAVING ABS(
+  SUM(CASE WHEN ""businesstransactiontype"" IN ('ZUGA','AUUZ') THEN ""amountincompanycodecurrency"" ELSE 0 END) +
+  SUM(CASE WHEN ""businesstransactiontype"" = 'ABAA'           THEN ""amountincompanycodecurrency"" ELSE 0 END)
+) < 1000
+AND SUM(CASE WHEN ""businesstransactiontype"" IN ('ZUGA','AUUZ') THEN ""amountincompanycodecurrency"" ELSE 0 END) > 0",zassest_det_rep,Hard,R2R,HARD_MULTIHOP
+132,Show active contracts that have a billing plan date in the last 60 days but no invoice raised in that window.,"SELECT c.""contractnumber"", c.""billtopartyfullname"", bp.""billingdate"", bp.""billingplannetvalue""
+FROM ""1WAVDY30JV"".""zv_contract"" c
+JOIN ""1WAVDY30JV"".""zvbillplandet"" bp ON bp.""documentnumber"" = c.""contractnumber""
+LEFT JOIN ""1WAVDY30JV"".""zvsdinvdetail"" inv
+  ON inv.""contractnumber"" = c.""contractnumber""
+  AND inv.""invoicedate"" >= bp.""billingdate""
+WHERE c.""userstatuscode"" = 'E0001'
+  AND bp.""billingdate"" BETWEEN CURRENT_DATE - INTERVAL '60 days' AND CURRENT_DATE
+  AND inv.""invoicenumber"" IS NULL","zv_contract, zvbillplandet, zvsdinvdetail",Hard,O2C,HARD_MULTIHOP
+133,Show the top 10 projects by total revenue invoiced to customers in the current fiscal year.,"SELECT p.""projectdefinition"",
+       p.""projectdescription"",
+       p.""userstatustext"",
+       SUM(inv.""totalinvoiceamountdc"") AS total_revenue
+FROM ""1WAVDY30JV"".""zvprj_overview"" p
+JOIN ""1WAVDY30JV"".""zvsdinvdetail"" inv ON inv.""projectdefinition"" = p.""projectdefinition""
+WHERE inv.""invoicedate"" >= DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '3 months'
+  AND inv.""invoicedate"" <  DATE_TRUNC('year', CURRENT_DATE - INTERVAL '3 months') + INTERVAL '15 months'
+GROUP BY p.""projectdefinition"", p.""projectdescription"", p.""userstatustext""
+ORDER BY total_revenue DESC
+LIMIT 10","zvprj_overview, zvsdinvdetail",Hard,O2C,HARD_MULTIHOP
+134,Show GL accounts where debit postings exist but no credit postings in the current fiscal year (unbalanced accounts).,"SELECT ""accountnumber"",
+       SUM(CASE WHEN ""debitcreditindicator"" = 'S' THEN ""amountincompanycodecurrency"" ELSE 0 END) AS total_debit,
+       SUM(CASE WHEN ""debitcreditindicator"" = 'H' THEN ""amountincompanycodecurrency"" ELSE 0 END) AS total_credit
+FROM ""1WAVDY30JV"".""zgldetailvw""
+WHERE ""fiscalyear"" = EXTRACT(YEAR FROM CURRENT_DATE - INTERVAL '3 months') + 1
+GROUP BY ""accountnumber""
+HAVING SUM(CASE WHEN ""debitcreditindicator"" = 'H' THEN ""amountincompanycodecurrency"" ELSE 0 END) = 0
+   AND SUM(CASE WHEN ""debitcreditindicator"" = 'S' THEN ""amountincompanycodecurrency"" ELSE 0 END) > 0",zgldetailvw,Hard,R2R,HARD_MULTIHOP
+135,Show invoices that were cleared after their due date — late payments — with number of days late.,"SELECT ""accountinginvoicenumber"", ""customername"", ""invoicedate"", ""invoiceduedate"",
+       ""clearingdate"",
+       (""clearingdate"" - ""invoiceduedate"") AS days_late,
+       ""totalinvoiceamountdc""
+FROM ""1WAVDY30JV"".""zv_ar_invc_det""
+WHERE ""clearingdate"" IS NOT NULL
+  AND ""clearingdate"" > ""invoiceduedate""
+ORDER BY days_late DESC",zv_ar_invc_det,Medium,O2C,HARD_MULTIHOP

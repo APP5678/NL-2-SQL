@@ -1,0 +1,123 @@
+[
+  {
+    "id": 1,
+    "level": "INTERMEDIATE",
+    "nl": "Show total invoiced revenue by person responsible, ranked from highest to lowest",
+    "gold_ok": true,
+    "gold_rows": 101,
+    "pipeline_status": "OK",
+    "pipeline_tables": "zvsdinvdetail",
+    "generated_sql": "SELECT projectpersonresponsiblename, SUM(totalinvoiceamountdc) AS total_revenue\nFROM \"1WAVDY30JV\".\"zvsdinvdetail\"\nGROUP BY projectpersonresponsiblename\nORDER BY total_revenue DESC;",
+    "checks": [
+      "\u2713 Uses projectpersonresponsiblename (BUG-1 fixed)"
+    ]
+  },
+  {
+    "id": 2,
+    "level": "INTERMEDIATE",
+    "nl": "List all active projects with their total invoiced amount and invoice count",
+    "gold_ok": true,
+    "gold_rows": 2,
+    "pipeline_status": "OK",
+    "pipeline_tables": "zvprj_overview, zvsdinvdetail",
+    "generated_sql": "SELECT \n    \"zvprj_overview\".\"projectdescription\",\n    SUM(\"zvsdinvdetail\".\"totalinvoiceamountdc\") AS total_invoiced_amount,\n    COUNT(*) AS invoice_count\nFROM \n    \"1WAVDY30JV\".\"zvsdinvdetail\"\nINNER JOIN \n    \"1WAVDY30JV\".\"zvprj_overview\" ON \"zvsdinvdetail\".\"projectdefinition\" = \"zvprj_overview\".\"projectdefinition\"\nWHERE \n    \"zvprj_overview\".\"userstatuscode\" ILIKE '%E0004%'\nGROUP BY \n    \"zvprj_overview\".\"projectdescription\"\nORDER BY \n    total_invoiced_amount DESC;",
+    "checks": []
+  },
+  {
+    "id": 3,
+    "level": "INTERMEDIATE",
+    "nl": "Show total purchase order value by supplier for POs created in 2024, only include suppliers with more than 1 million in total PO value",
+    "gold_ok": true,
+    "gold_rows": 0,
+    "pipeline_status": "OK",
+    "pipeline_tables": "zv_purch_order",
+    "generated_sql": "SELECT \"suppliername\", SUM(\"grossordervalue\") AS total_purchase_order_value\nFROM \"1WAVDY30JV\".\"zv_purch_order\"\nWHERE \"createdon\" >= '2024-01-01' AND \"createdon\" < '2025-01-01'\nGROUP BY \"suppliername\"\nHAVING SUM(\"grossordervalue\") > 1000000;",
+    "checks": [
+      "\u2713 Uses createdon for PO year filter"
+    ]
+  },
+  {
+    "id": 4,
+    "level": "COMPLEX",
+    "nl": "For each project, compare total SD invoiced amount against total payments collected and show the outstanding balance",
+    "gold_ok": true,
+    "gold_rows": 5319,
+    "pipeline_status": "OK",
+    "pipeline_tables": "zvsdinvdetail, zv_ar_invc_det, zv_pay_coll_sum",
+    "generated_sql": "SELECT \n    \"zvsdinvdetail\".\"projectdescription\",\n    SUM(\"zvsdinvdetail\".\"totalinvoiceamountdc\") AS total_invoiced_amount,\n    SUM(\"zv_pay_coll_sum\".\"receivedamtbank_dc\") AS total_paid_amount,\n    (SUM(\"zvsdinvdetail\".\"totalinvoiceamountdc\") - SUM(\"zv_pay_coll_sum\".\"receivedamtbank_dc\")) AS outstanding_balance\nFROM \n    \"1WAVDY30JV\".\"zvsdinvdetail\"\nINNER JOIN \n    \"1WAVDY30JV\".\"zv_ar_invc_det\" ON \"zvsdinvdetail\".\"invoicenumber\" = \"zv_ar_invc_det\".\"invoicenumber\"\nINNER JOIN \n    \"1WAVDY30JV\".\"zv_pay_coll_sum\" ON \"zv_pay_coll_sum\".\"refdocument\" = \"zv_ar_invc_det\".\"accountinginvoicenumber\"\nGROUP BY \n    \"zvsdinvdetail\".\"projectdescription\";",
+    "checks": []
+  },
+  {
+    "id": 5,
+    "level": "INTERMEDIATE",
+    "nl": "Who are the top 10 customers with the highest total outstanding unpaid invoice amount?",
+    "gold_ok": true,
+    "gold_rows": 0,
+    "pipeline_status": "OK",
+    "pipeline_tables": "zv_ar_invc_det",
+    "generated_sql": "WITH unpaid_invoices AS (\n    SELECT \n        customer, \n        customername, \n        SUM(totalinvoiceamountdc) AS total_unpaid_amount\n    FROM \n        \"1WAVDY30JV\".\"zv_ar_invc_det\"\n    WHERE \n        billingstatus = 'Unpaid'\n        AND accounttype = 'D'\n    GROUP BY \n        customer, \n        customername\n)\nSELECT \n    customername, \n    total_unpaid_amount\nFROM \n    unpaid_invoices\nORDER BY \n    total_unpaid_amount DESC\nLIMIT 10;",
+    "checks": []
+  },
+  {
+    "id": 6,
+    "level": "INTERMEDIATE",
+    "nl": "List all WBS elements for customer projects along with their completion due dates and current WBS status",
+    "gold_ok": true,
+    "gold_rows": 5136,
+    "pipeline_status": "OK",
+    "pipeline_tables": "zvwbs_overview, zvprj_overview",
+    "generated_sql": "SELECT \"zvwbs_overview\".\"wbselement\", \"zvwbs_overview\".\"cdd\" AS completion_due_date, \"zvprj_overview\".\"userstatustext\" AS wbs_status\nFROM \"1WAVDY30JV\".\"zvwbs_overview\"\nINNER JOIN \"1WAVDY30JV\".\"zvprj_overview\" ON \"zvwbs_overview\".\"projectexternalid\" = \"zvprj_overview\".\"projectdefinition\"\nWHERE \"zvprj_overview\".\"userstatuscode\" ILIKE '%C000002%';",
+    "checks": [
+      "\u2713 WBS join uses projectexternalid",
+      "\u2713 Uses cdd for WBS completion date"
+    ]
+  },
+  {
+    "id": 7,
+    "level": "COMPLEX",
+    "nl": "Show net profit and loss by profit center for fiscal year 2024 using GL postings",
+    "gold_ok": true,
+    "gold_rows": 3,
+    "pipeline_status": "OK",
+    "pipeline_tables": "zgldetailvw, zassest_det_rep",
+    "generated_sql": "SELECT \"profitcenter\", \"profitcenterdescription\", SUM(\"amountincompanycodecurrency\") AS net_profit_loss\nFROM \"1WAVDY30JV\".\"zgldetailvw\"\nWHERE \"fiscalyear\" = '2024' AND \"profitcenter\" IS NOT NULL\nGROUP BY \"profitcenter\", \"profitcenterdescription\"\nORDER BY net_profit_loss DESC;",
+    "checks": [
+      "\u2713 GL query filters by fiscalyear (performance)"
+    ]
+  },
+  {
+    "id": 8,
+    "level": "COMPLEX",
+    "nl": "For purchase requisitions raised in 2024, show how many were converted to purchase orders versus how many are still pending, broken down by plant",
+    "gold_ok": true,
+    "gold_rows": 0,
+    "pipeline_status": "OK",
+    "pipeline_tables": "zvpurreqdet, zv_purch_order",
+    "generated_sql": "SELECT \n    \"zvpurreqdet\".\"plant\",\n    COUNT(CASE WHEN \"zv_purch_order\".\"purchasingdocument\" IS NOT NULL THEN 1 ELSE NULL END) AS converted_to_po,\n    COUNT(CASE WHEN \"zv_purch_order\".\"purchasingdocument\" IS NULL THEN 1 ELSE NULL END) AS pending\nFROM \n    \"1WAVDY30JV\".\"zvpurreqdet\"\nINNER JOIN \n    \"1WAVDY30JV\".\"zv_purch_order\" ON \"zvpurreqdet\".\"purchaseorder\" = \"zv_purch_order\".\"purchasingdocument\" AND \"zvpurreqdet\".\"purchaseorderitem\" = \"zv_purch_order\".\"item\"\nWHERE \n    EXTRACT(YEAR FROM \"zvpurreqdet\".\"requisitiondate\") = 2024\nGROUP BY \n    \"zvpurreqdet\".\"plant\";",
+    "checks": []
+  },
+  {
+    "id": 9,
+    "level": "INTERMEDIATE",
+    "nl": "What is the total payment amount made to each vendor in 2024? Show vendor name, payment count, and total amount paid, ordered by highest payment",
+    "gold_ok": true,
+    "gold_rows": 0,
+    "pipeline_status": "OK",
+    "pipeline_tables": "zv_ap_payment",
+    "generated_sql": "SELECT \"vendorname\", COUNT(*) AS payment_count, SUM(\"receivedamtbank_dc\") AS total_amount_paid\nFROM \"1WAVDY30JV\".\"zv_ap_payment\"\nWHERE \"clearingfiscalyear\" = 2024\nGROUP BY \"vendorname\"\nORDER BY total_amount_paid DESC;",
+    "checks": []
+  },
+  {
+    "id": 10,
+    "level": "COMPLEX",
+    "nl": "For the top 5 suppliers by total purchase order value, show their PO value, total goods receipt amount, MM invoice amount, and total AP payment amount",
+    "gold_ok": true,
+    "gold_rows": 0,
+    "pipeline_status": "OK",
+    "pipeline_tables": "zv_purch_order, zv_goods_receipt, zmm_invc_det, zv_ap_payment",
+    "generated_sql": "WITH top_po AS (\n    SELECT \"suppliername\", SUM(\"grossordervalue\") AS total_po_value \n    FROM \"1WAVDY30JV\".\"zv_purch_order\" \n    WHERE \"deletionindicator\" IS NULL \n    GROUP BY \"suppliername\"\n),\ngr_agg AS (\n    SELECT \"suppliername\", SUM(\"amountinlocalcurrency\") AS total_gr_amount \n    FROM \"1WAVDY30JV\".\"zv_goods_receipt\" \n    GROUP BY \"suppliername\"\n),\nmm_agg AS (\n    SELECT \"invoicingparty\", SUM(\"amount\") AS total_mm_invoice_amount \n    FROM \"1WAVDY30JV\".\"zmm_invc_det\" \n    GROUP BY \"invoicingparty\"\n),\nap_agg AS (\n    SELECT \"vendorname\", SUM(\"receivedamtbank_dc\") AS total_ap_payment_amount \n    FROM \"1WAVDY30JV\".\"zv_ap_payment\" \n    GROUP BY \"vendorname\"\n)\nSELECT t.\"suppliername\", t.total_po_value, g.total_gr_amount, m.total_mm_invoice_amount, a.total_ap_payment_amount\nFROM top_po t \nLEFT JOIN gr_agg g ON g.\"suppliername\" = t.\"suppliername\" \nLEFT JOIN mm_agg m ON m.\"invoicingparty\" = t.\"suppliername\" \nLEFT JOIN ap_agg a ON a.\"vendorname\" = t.\"suppliername\"\nORDER BY (t.total_po_value + g.total_gr_amount + m.total_mm_invoice_amount + a.total_ap_payment_amount) DESC\nLIMIT 5;",
+    "checks": [
+      "\u2713 Uses CTE approach"
+    ]
+  }
+]

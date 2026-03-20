@@ -1,0 +1,22 @@
+[
+  {
+    "question": "Which country is our biggest market for music sales?",
+    "gold_sql": "SELECT billing_country, SUM(total) FROM invoice GROUP BY billing_country ORDER BY SUM(total) DESC LIMIT 1;",
+    "category": "Aggregation"
+  },
+  {
+    "question": "Which employee is managing the most customers?",
+    "gold_sql": "SELECT e.first_name, e.last_name, COUNT(c.customer_id) FROM employee e JOIN customer c ON e.employee_id = c.support_rep_id GROUP BY e.employee_id ORDER BY COUNT(c.customer_id) DESC LIMIT 1;",
+    "category": "Joins"
+  },
+  {
+    "question": "What music do we have that isn't Rock?",
+    "gold_sql": "SELECT t.name FROM track t JOIN genre g ON t.genre_id = g.genre_id WHERE g.name != 'Rock' LIMIT 5;",
+    "category": "Filtering"
+  },
+  {
+    "question": "Which Canadians spent more than 50 dollars?",
+    "gold_sql": "SELECT c.first_name, c.last_name FROM customer c JOIN invoice i ON c.customer_id = i.customer_id WHERE c.country = 'Canada' GROUP BY c.customer_id, c.first_name, c.last_name HAVING SUM(i.total) > 50;",
+    "category": "Filtering"
+  }
+]
